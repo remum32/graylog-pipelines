@@ -1,0 +1,8 @@
+rule "pr_drop_sidecar_polling"
+when
+  has_field("user_agent") &&
+  starts_with(to_string($message.user_agent), "Sidecar Collector") &&
+  (starts_with(to_string($message.status_code), "2") || to_string($message.status_code) == "304")
+then
+  drop_message();
+end

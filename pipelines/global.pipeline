@@ -1,0 +1,7 @@
+pipeline "global"
+stage 0 match pass
+  rule "pr_dns_source_lookup"
+  rule "pr_src_mac_vendor"
+stage 1 match either
+  rule "pr_dns_source_cleanup"
+end

@@ -1,0 +1,10 @@
+rule "pr_syslog_drop"
+when
+  has_field("event_id") AND (
+  contains(to_string($message.event_id), "%SSH-5-SSH2_CLOSE", true) OR
+  contains(to_string($message.event_id), "%SSH-5-SSH2_SESSION", true) OR
+  contains(to_string($message.event_id), "%SSH-5-SSH2_USERAUTH", true)
+  )
+then
+  drop_message();
+end

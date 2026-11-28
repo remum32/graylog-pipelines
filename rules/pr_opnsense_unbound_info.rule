@@ -1,0 +1,26 @@
+rule "pr_opnsense_unbound_info"
+when
+    has_field("application_name") && to_string($message.application_name) == "unbound" &&
+    regex("^\\[\\d+:\\d+\\] info: ", to_string($message.message)).matches == true
+then
+    let msg = to_string($message.message);
+    let lz = regex(
+        pattern: "^\\[(\\d+):\\d+\\] info: (\\S+) (\\w+) (\\S+)@(\\d+) (\\S+) (\\S+) (\\S+)$",
+        value: msg,
+        group_names: ["id", "zone", "zonetype", "ip", "port", "name", "qtype", "qclass"]
+    );
+    let rs = regex(
+        pattern: "^\\[\\d+:\\d+\\] info: (?:resolving|response for) (\\S+) (\\S+) (\\S+)$",
+        value: msg,
+        group_names: ["name", "qtype", "qclass"]
+    );
+    set_field("dns_type", "info");
+    set_field("dns_type", regex_replace(".+", to_string(lz["zonetype"]), "local_zone"));
+    set_field("dns_id", regex("^\\[(\\d+):", msg)["0"]);
+    set_field("dns_local_zone", lz["zone"]);
+    set_field("dns_local_zone_type", lz["zonetype"]);
+    set_field("src_ip", lz["ip"]);
+    set_field("dns_question_name", first_non_null([lz["name"], rs["name"]]));
+    set_field("dns_question_type", first_non_null([lz["qtype"], rs["qtype"]]));
+    set_field("dns_question_class", first_non_null([lz["qclass"], rs["qclass"]]));
+end

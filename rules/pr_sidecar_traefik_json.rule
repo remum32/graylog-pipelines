@@ -1,0 +1,26 @@
+rule "pr_sidecar_traefik_json"
+when
+  has_field("filebeat_event_source_product") &&
+  to_string($message.filebeat_event_source_product) == "apache_httpd" &&
+  starts_with(to_string($message.message), "{")
+then
+  let m = to_map(parse_json(to_string($message.message)));
+  set_field("src_ip", to_string(m.ClientHost));
+  set_field("http_method", to_string(m.RequestMethod));
+  set_field("request_path", to_string(m.RequestPath));
+  set_field("http_version", to_string(m.RequestProtocol));
+  set_field("request_host", to_string(m.RequestHost));
+  set_field("status_code", to_string(m.DownstreamStatus));
+  set_field("response_size", to_string(m.DownstreamContentSize));
+  set_field("request_size", to_string(m.RequestContentSize));
+  set_field("router_name", to_string(m.RouterName));
+  set_field("backend_url", to_string(m.ServiceURL));
+  set_field("duration", to_string(to_long(m.Duration) / 1000000));
+  set_field("request_id", to_string(m.RequestCount));
+  set_field("entrypoint", to_string(m.entryPointName));
+  set_field("user_agent", to_string(m["request_User-Agent"]));
+  set_field("referrer", to_string(m["request_Referer"]));
+  set_field("content_type", to_string(m["request_Content-Type"]));
+  set_field("content_length", to_string(m["request_Content-Length"]));
+  set_field("forwarded_for", to_string(m["request_X-Forwarded-For"]));
+end

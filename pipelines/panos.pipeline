@@ -1,0 +1,16 @@
+pipeline "panos"
+stage 0 match either
+  rule "pr_panos_traffic"
+  rule "pr_panos_threat"
+  rule "pr_panos_url"
+  rule "pr_panos_wildfire"
+  rule "pr_panos_config"
+  rule "pr_panos_system"
+stage 1 match either
+  rule "pr_geoip_dst_country"
+  rule "pr_geoip_dst_org"
+  rule "pr_geoip_src_country"
+  rule "pr_geoip_src_org"
+  rule "pr_dns_src_name"
+  rule "pr_dns_dst_name"
+end

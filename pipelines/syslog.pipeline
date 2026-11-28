@@ -1,0 +1,7 @@
+pipeline "syslog"
+stage 1 match either
+rule "pr_librenms_device"
+stage 0 match pass
+rule "pr_syslog_drop"
+rule "pr_cisco_timestamp"
+end

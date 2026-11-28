@@ -1,0 +1,8 @@
+rule "pr_dns_src_name"
+when
+  has_field(field : "src_ip")
+then
+  let src_ip_raw = lookup("dns-lookup-table", to_string($message."src_ip"));
+  let src_name = regex_replace("\\.$", lowercase(to_string(src_ip_raw["full_domain"])), "");
+  set_field("src_name", src_name);
+end

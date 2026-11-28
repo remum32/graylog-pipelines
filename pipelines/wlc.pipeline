@@ -1,0 +1,4 @@
+pipeline "wlc"
+stage 0 match either
+  rule "pr_iosxe_syslog"
+end

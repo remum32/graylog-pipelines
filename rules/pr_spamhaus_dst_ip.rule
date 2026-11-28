@@ -1,0 +1,12 @@
+rule "pr_spamhaus_dst_ip"
+when
+  has_field(field : "dst_ip") &&
+  !(
+    cidr_match("10.0.0.0/8", to_ip($message.dst_ip)) ||
+    cidr_match("192.168.1.0/24", to_ip($message.dst_ip)) ||
+    cidr_match("172.16.0.0/12", to_ip($message.dst_ip))
+  )
+then
+  let dst_ip_raw = spamhaus_lookup_ip(to_string($message."dst_ip"));
+  set_field("dst_ip_spamhaus", lowercase(to_string(dst_ip_raw["threat_indicated"])));
+end

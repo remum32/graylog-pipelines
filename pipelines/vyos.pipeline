@@ -1,0 +1,13 @@
+pipeline "vyos"
+stage 0 match either
+  rule "pr_vyos_syslog"
+stage 1 match either
+  rule "pr_vyos_fwlog"
+stage 2 match either
+  rule "pr_geoip_dst_org"
+  rule "pr_geoip_src_org"
+  rule "pr_dns_dst_name"
+  rule "pr_dns_src_name"
+  rule "pr_geoip_dst_country"
+  rule "pr_geoip_src_country"
+end

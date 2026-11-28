@@ -1,0 +1,10 @@
+rule "pr_sidecar_dns"
+when
+  has_field("filebeat_log_source") && $message.filebeat_log_source == "dns"
+then
+  let m = grok(
+    pattern: "%{DATA:dns_date} %{DATA:dns_time} %{DATA:dns_am_pm} %{DATA:dns_thread_id} %{WORD:dns_context} +%{DATA:dns_packet_id} %{WORD:dns_protocol} %{WORD:dns_direction} %{DATA:dns_remote_ip} +%{DATA:dns_xid}\\s+(?:%{WORD:dns_qr}\\s+)?%{WORD:dns_opcode} \\[%{DATA:dns_flag1}(?:\\s%{DATA:dns_flag2})?(?:\\s+%{DATA:dns_flag3})?\\s+%{DATA:dns_response_code}\\]\\s+%{DATA:dns_query_type}\\s+%{GREEDYDATA:dns_query_name_raw}",
+    value: to_string($message.message)
+  );
+  set_fields(m);
+end

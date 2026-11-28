@@ -1,0 +1,17 @@
+rule "pr_iosxe_syslog"
+when
+    has_field("message")
+then
+    set_field("source", regex_replace(":$", to_string($message.source), ""));
+    let p = regex(
+        pattern: "^(?:\\]:\\s*)?\\*?([A-Z][a-z]{2}\\s+\\d+\\s+[\\d:.]+):\\s*(%([A-Z0-9_]+)-(\\d)-([A-Z0-9_]+)):\\s*(.*)$",
+        value: to_string($message.message),
+        group_names: ["devtime", "event", "facility", "sev", "mnemonic", "text"]
+    );
+    set_field("device_time", p["devtime"]);
+    set_field("event_id", p["event"]);
+    set_field("cisco_facility", p["facility"]);
+    set_field("cisco_severity", to_long(value: p["sev"], defaultToNull: true));
+    set_field("cisco_mnemonic", p["mnemonic"]);
+    set_field("message", first_non_null([p["text"], $message.message]));
+end

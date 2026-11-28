@@ -1,0 +1,16 @@
+rule "pr_sidecar_traefik"
+when (
+    has_field("filebeat_event_source_product") &&
+    to_string($message."filebeat_event_source_product") == "apache_httpd"
+)
+
+then
+  let gl2_fragment_grok_results = grok(
+  pattern: "%{IP:src_ip} %{DATA:opt1} %{DATA:src_user} \\[%{HTTPDATE}\\] \"%{WORD:http_method} %{URIPATHPARAM:request_path} HTTP/%{NUMBER:http_version}\" %{NUMBER:status_code} %{NUMBER:response_size} \"%{DATA:referrer}\" \"%{DATA:user_agent}\" %{NUMBER:request_id} \"%{DATA:router_name}\" \"%{DATA:backend_url}\" %{NUMBER:duration}ms",
+  value: to_string($message."message"),
+  only_named_captures: true
+);
+set_fields(
+  fields: gl2_fragment_grok_results
+);
+end

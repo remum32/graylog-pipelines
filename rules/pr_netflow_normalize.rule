@@ -1,0 +1,10 @@
+rule "pr_netflow_normalize"
+when
+  has_field(field : "nf_src_address")
+then
+  rename_field("nf_dst_address", "dst_ip");
+  rename_field("nf_src_address", "src_ip");
+  rename_field("nf_dst_port", "dst_port");
+  rename_field("nf_src_port", "src_port");
+  set_field("nf_proto_name", lowercase(to_string($message.nf_proto_name)));
+end

@@ -1,0 +1,12 @@
+rule "pr_otx_src_ip"
+when
+  has_field(field : "src_ip") &&
+  !(
+    cidr_match("10.0.0.0/8", to_ip($message.dst_ip)) ||
+    cidr_match("192.168.1.0/24", to_ip($message.dst_ip)) ||
+    cidr_match("172.16.0.0/12", to_ip($message.dst_ip))
+  )
+then
+  let src_ip_raw = otx_lookup_ip(to_string($message."src_ip"));
+  set_field("src_ip_threat", lowercase(to_string(src_ip_raw["otx_threat_indicated"])));
+end

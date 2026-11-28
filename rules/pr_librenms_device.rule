@@ -1,0 +1,11 @@
+rule "pr_librenms_device"
+when
+  has_field(field : "source")
+then
+  let source_raw = lookup("librenms-lookup", to_string($message."source"));
+  set_field("nms_location", to_string(source_raw["location"].location));
+  set_field("nms_id", to_string(source_raw["device_id"]));
+  set_field("nms_contact", to_string(source_raw["sysContact"]));
+  set_field("nms_status", to_string(source_raw["status"]));
+  set_field("nms_disabled", to_string(source_raw["disabled"]));
+end

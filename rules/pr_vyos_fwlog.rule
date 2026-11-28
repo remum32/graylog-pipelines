@@ -1,0 +1,53 @@
+rule "pr_vyos_fwlog"
+when
+    has_field("process") && to_string($message.process) == "kernel" &&
+    regex("^\\[[a-z0-9]+-[A-Z]+-.+-(?:default|\\d+)-[A-Z]\\]", to_string($message.message)).matches == true
+then
+    let msg = to_string($message.message);
+    let pre = regex(
+        pattern: "^\\[([a-z0-9]+)-([A-Z]+)-(.+)-(default|\\d+)-([A-Z])\\]\\s*(.*)$",
+        value: msg,
+        group_names: ["family", "hook", "ruleset", "rule", "act", "rest"]
+    );
+    let kv = key_value(
+        value: to_string(pre["rest"]),
+        delimiters: " ",
+        kv_delimiters: "=",
+        ignore_empty_values: true,
+        allow_dup_keys: true,
+        handle_dup_keys: "take_first"
+    );
+
+    set_field("fw_family", pre["family"]);
+    set_field("fw_hook", pre["hook"]);
+    set_field("fw_ruleset", pre["ruleset"]);
+    set_field("fw_rule", pre["rule"]);
+    let actions = {A: "accept", D: "drop", R: "reject", J: "jump"};
+    set_field("action", actions[to_string(pre["act"])]);
+
+    set_field("src_intf", kv["IN"]);
+    set_field("dst_intf", kv["OUT"]);
+    set_field("src_ip", kv["SRC"]);
+    set_field("dst_ip", kv["DST"]);
+    let proto = lowercase(to_string(kv["PROTO"]));
+    let proto_names = {p1: "icmp", p2: "igmp", p47: "gre", p50: "esp", p51: "ah", p89: "ospf", p103: "pim", p112: "vrrp"};
+    set_field("protocol", first_non_null([proto_names[concat("p", proto)], proto]));
+    set_field("length", to_long(value: kv["LEN"], defaultToNull: true));
+    set_field("tos", kv["TOS"]);
+    set_field("ttl", to_long(value: kv["TTL"], defaultToNull: true));
+    set_field("hoplimit", to_long(value: kv["HOPLIMIT"], defaultToNull: true));
+    set_field("flowlabel", kv["FLOWLBL"]);
+    set_field("id", kv["ID"]);
+    set_field("src_port", to_long(value: kv["SPT"], defaultToNull: true));
+    set_field("dst_port", to_long(value: kv["DPT"], defaultToNull: true));
+    set_field("window", kv["WINDOW"]);
+    set_field("icmp_type", kv["TYPE"]);
+    set_field("icmp_code", kv["CODE"]);
+
+    let mac = regex("^((?:[0-9a-f]{2}:){5}[0-9a-f]{2}):((?:[0-9a-f]{2}:){5}[0-9a-f]{2}):", to_string(kv["MAC"]));
+    set_field("dst_mac", mac["0"]);
+    set_field("src_mac", mac["1"]);
+
+    let fl = regex("RES=\\S+ ((?:[A-Z]+ )*)URGP=", msg);
+    set_field("tcp-flags", regex_replace("\\s+$", to_string(fl["0"]), ""));
+end

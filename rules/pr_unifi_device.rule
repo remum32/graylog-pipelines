@@ -1,0 +1,30 @@
+rule "pr_unifi_device"
+when
+    has_field("message") &&
+    regex("^\\S+\\s+[0-9a-f]{12},\\S+:\\s", to_string($message.message)).matches == true
+then
+    let h = regex(
+        pattern: "^(\\S+)\\s+([0-9a-f]{12}),(\\S+?):\\s+(.*)$",
+        value: to_string($message.message),
+        group_names: ["host", "mac", "model_fw", "rest"]
+    );
+    let mf = regex(
+        pattern: "^(.*?)-(\\d+\\.\\d+\\.\\d+\\+\\d+)$",
+        value: to_string(h["model_fw"]),
+        group_names: ["model", "fw"]
+    );
+    let p = regex(
+        pattern: "^(?:[^\\s\\[:]*:\\s+(?=[^\\s\\[:]+\\[\\d+\\]))?([^\\s\\[:]+)(?:\\[(\\d+)\\])*:\\s*(.*)$",
+        value: to_string(h["rest"]),
+        group_names: ["proc", "pid", "text"]
+    );
+    let mac = regex_replace("(..)(?!$)", to_string(h["mac"]), "$1:");
+
+    set_field("source", h["host"]);
+    set_field("device_mac", mac);
+    set_field("device_model", first_non_null([mf["model"], h["model_fw"]]));
+    set_field("device_firmware", mf["fw"]);
+    set_field("process", p["proc"]);
+    set_field("process_id", p["pid"]);
+    set_field("message", first_non_null([p["text"], h["rest"]]));
+end

@@ -1,0 +1,9 @@
+pipeline "sidecar_traefik"
+stage 1 match either
+rule "pr_geoip_src_country"
+rule "pr_geoip_src_org"
+rule "pr_drop_sidecar_polling"
+stage 0 match either
+rule "pr_sidecar_traefik"
+rule "pr_sidecar_traefik_json"
+end

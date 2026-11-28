@@ -1,0 +1,21 @@
+rule "pr_opnsense_unbound_reply"
+when
+    has_field("application_name") && to_string($message.application_name) == "unbound" &&
+    regex("^\\[\\d+:\\d+\\] reply: ", to_string($message.message)).matches == true
+then
+    let p = regex(
+        pattern: "^\\[(\\d+):\\d+\\] reply: (\\S+) (\\S+) (\\S+) (\\S+) (\\S+) (\\S+) (\\S+) (\\S+)",
+        value: to_string($message.message),
+        group_names: ["id", "ip", "name", "qtype", "qclass", "rcode", "time", "cached", "size"]
+    );
+    set_field("dns_type", "reply");
+    set_field("dns_id", p["id"]);
+    set_field("src_ip", p["ip"]);
+    set_field("dns_question_name", p["name"]);
+    set_field("dns_question_type", p["qtype"]);
+    set_field("dns_question_class", p["qclass"]);
+    set_field("dns_response_code", p["rcode"]);
+    set_field("dns_opt1", p["time"]);
+    set_field("dns_opt2", p["cached"]);
+    set_field("dns_opt3", p["size"]);
+end

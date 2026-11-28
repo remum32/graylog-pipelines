@@ -1,0 +1,9 @@
+rule "pr_sidecar_dhcp"
+when
+  has_field("filebeat_log_source") && $message.filebeat_log_source == "dhcp"
+then
+  let csv_string = to_string($message.message);
+  let csv_header = "dhcp_event_id,dhcp_date,dhcp_time,dhcp_description,src_ip,src_name,src_duid,dhcp_username,dhcp_transaction_id,dhcp_qresult,dhcp_probation_time,dhcp_correlation_id,dhcp_dhcid,dhcp_vendorclass_hex,dhcp_vendorclass_ascii,dhcp_userclass_hex,dhcp_userclass_ascii,dhcp_relayagent_info,dhcp_dns_reg_error";
+  let parsed_map = csv_to_map(csv_string, csv_header, ",");
+  set_fields(parsed_map);
+end

@@ -1,0 +1,37 @@
+rule "pr_panos_config"
+when
+    has_field("message") &&
+    regex("^\\d+,[^,]*,[^,]*,CONFIG,", to_string($message.message)).matches == true
+then
+    let raw = to_string($message.message);
+    let csv0 = regex_replace(
+        pattern: "^((?:\"(?:[^\"]|\"\")*\"|[^,\"]*),){14}(?=\\d+,0x[0-9a-fA-F]+,)",
+        value: raw,
+        replacement: "$0,,",
+        replace_all: false
+    );
+    let hdr = "pan_fu,receive_time,serial_number,event_log_name,pan_log_subtype,pan_fu,generated_time,admin_host,vsys,command,admin,client,result,config_path,before_change_detail,after_change_detail,event_uid,pan_log_panorama,pan_dev_group_level_1,pan_dev_group_level_2,pan_dev_group_level_3,pan_dev_group_level_4,vsys_name,host_hostname,device_group,audit_comment,pan_fu,pan_high_res_time";
+    let csv = regex_replace(
+        pattern: "^((?:\"(?:[^\"]|\"\")*\"|[^,\"]*)(?:,(?:\"(?:[^\"]|\"\")*\"|[^,\"]*)){27}),.*$",
+        value: csv0,
+        replacement: "$1"
+    );
+    let m = csv_to_map(
+        value: csv,
+        fieldNames: hdr,
+        separator: ",",
+        quoteChar: "\"",
+        escapeChar: "\u0001",
+        ignoreExtraFieldNames: true
+    );
+    let created = parse_date(value: to_string(m["generated_time"]), pattern: "yyyy/MM/dd HH:mm:ss", timezone: "Europe/Zurich");
+    let received = parse_date(value: to_string(m["receive_time"]), pattern: "yyyy/MM/dd HH:mm:ss", timezone: "Europe/Zurich");
+    set_fields(map_remove(map_remove(m, "pan_fu"), "generated_time"));
+    set_field("event_source_product", "PAN");
+    set_field("event_created", created);
+    set_field("receive_time", received);
+    set_field("pan_dev_group_level_1", to_long(m["pan_dev_group_level_1"]));
+    set_field("pan_dev_group_level_2", to_long(m["pan_dev_group_level_2"]));
+    set_field("pan_dev_group_level_3", to_long(m["pan_dev_group_level_3"]));
+    set_field("pan_dev_group_level_4", to_long(m["pan_dev_group_level_4"]));
+end

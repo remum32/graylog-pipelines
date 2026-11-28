@@ -1,0 +1,15 @@
+rule "pr_vyos_syslog"
+when
+    has_field("message") &&
+    regex("^\\S+\\s+[^\\s\\[:]+", to_string($message.message)).matches == true
+then
+    let p = regex(
+        pattern: "^(\\S+)\\s+([^\\s\\[:]+)(?:\\[(\\d+)\\]?)?:?\\s*(.*)$",
+        value: to_string($message.message),
+        group_names: ["host", "process", "pid", "text"]
+    );
+    set_field("source", p["host"]);
+    set_field("process", p["process"]);
+    set_field("process_id", p["pid"]);
+    set_field("message", p["text"]);
+end

@@ -1,0 +1,9 @@
+rule "pr_dns_source_lookup"
+when
+  has_field("source") && is_ip($message.source, true)
+then
+  let source_dns_raw = lookup("dns-lookup-table", to_string($message.source));
+  let source_full = to_string(source_dns_raw["full_domain"]);
+  let source_dns_clean = regex("^([^.]+)", source_full);
+  set_field("source", source_dns_clean["0"]);
+end

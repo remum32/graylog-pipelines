@@ -1,0 +1,58 @@
+rule "pr_sophos_kv"
+when
+    has_field("message") &&
+    starts_with(to_string($message.message), "device_name=")
+then
+    let m = key_value(
+        value: to_string($message.message),
+        delimiters: " ",
+        kv_delimiters: "=",
+        ignore_empty_values: true,
+        allow_dup_keys: true,
+        handle_dup_keys: "take_first",
+        trim_value_chars: "\""
+    );
+
+    let reason = m["message"];
+    let sophos_src_country = m["src_country"];
+    let sophos_dst_country = m["dst_country"];
+    let fw_status = m["hb_status"];
+
+    let action = m["log_subtype"];
+    let rule_name = m["fw_rule_name"];
+    let src_intf = m["in_display_interface"];
+    let dst_intf = m["out_display_interface"];
+    let device_serial = m["device_serial_id"];
+    let gw_name = m["gw_name_request"];
+    let username = m["user_name"];
+    let dst_url = m["url"];
+
+    set_fields(
+        map_remove(map_remove(map_remove(map_remove(map_remove(map_remove(map_remove(map_remove(map_remove(map_remove(map_remove(map_remove(map_remove(
+            m, "message"), "timestamp"), "src_country"), "dst_country"), "hb_status"),
+            "log_subtype"), "fw_rule_name"), "in_display_interface"), "out_display_interface"),
+            "device_serial_id"), "gw_name_request"), "user_name"), "url")
+    );
+
+    set_field("reason", reason);
+    set_field("sophos_src_country", sophos_src_country);
+    set_field("sophos_dst_country", sophos_dst_country);
+    set_field("status", fw_status);
+    set_field("action", action);
+    set_field("rule_name", rule_name);
+    set_field("src_intf", src_intf);
+    set_field("dst_intf", dst_intf);
+    set_field("device_serial", device_serial);
+    set_field("gw_name", gw_name);
+    set_field("username", username);
+    set_field("dst_url", dst_url);
+
+    set_field("source", m["device_name"]);
+
+    set_field("protocol", lowercase(to_string(m["protocol"])));
+
+    set_field("src_port", to_long(value: m["src_port"], defaultToNull: true));
+    set_field("dst_port", to_long(value: m["dst_port"], defaultToNull: true));
+    set_field("bytes_sent", to_long(value: m["bytes_sent"], defaultToNull: true));
+    set_field("bytes_received", to_long(value: m["bytes_received"], defaultToNull: true));
+end

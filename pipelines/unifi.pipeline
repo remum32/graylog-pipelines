@@ -1,0 +1,8 @@
+pipeline "unifi"
+stage 0 match either
+  rule "pr_unifi_device"
+  rule "pr_unifi_netconsole"
+  rule "pr_unifi_cef"
+stage 1 match either
+  rule "pr_unifi_stahtd"
+end

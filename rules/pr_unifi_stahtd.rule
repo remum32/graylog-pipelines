@@ -1,0 +1,10 @@
+rule "pr_unifi_stahtd"
+when
+    has_field("process") && to_string($message.process) == "stahtd" &&
+    regex("\\{.*\\}\\s*$", to_string($message.message)).matches == true
+then
+    let j = regex("(\\{.*\\})\\s*$", to_string($message.message));
+    let m = to_map(parse_json(to_string(j["0"])));
+    set_fields(fields: m, prefix: "unifi_");
+    set_field("unifi_avg_rssi", to_long(value: m["avg_rssi"], defaultToNull: true));
+end

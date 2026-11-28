@@ -1,0 +1,33 @@
+rule "pr_cisco_timestamp"
+when
+  has_field("message") &&
+  regex(
+    pattern: "^[0-9]+: ([A-Za-z]{3}) +([0-9]{1,2}) ([0-9]{2}:[0-9]{2}:[0-9]{2})\\.([0-9]{3}):",
+    value: to_string($message.message)
+  ).matches == true
+then
+  let m = regex(
+    pattern: "^[0-9]+: ([A-Za-z]{3}) +([0-9]{1,2}) ([0-9]{2}:[0-9]{2}:[0-9]{2})\\.([0-9]{3}):",
+    value: to_string($message.message),
+    group_names: ["mon", "day", "hms", "frac"]
+  );
+
+  let year = format_date(value: now(), format: "yyyy", timezone: "Europe/Zurich");
+
+  let s1 = concat(to_string(m["mon"]), " ");
+  let s2 = concat(s1, to_string(m["day"]));
+  let s3 = concat(s2, " ");
+  let s4 = concat(s3, year);
+  let s5 = concat(s4, " ");
+  let s6 = concat(s5, to_string(m["hms"]));
+  let s7 = concat(s6, ".");
+  let s8 = concat(s7, to_string(m["frac"]));
+
+  let ts = parse_date(
+    value: s8,
+    pattern: "MMM d yyyy HH:mm:ss.SSS",
+    locale: "en",
+    timezone: "Europe/Zurich"
+  );
+  set_field("timestamp", ts);
+end

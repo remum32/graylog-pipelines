@@ -1,0 +1,49 @@
+rule "pr_opnsense_kea"
+when
+    has_field("application_name") &&
+    (to_string($message.application_name) == "kea-dhcp4" || to_string($message.application_name) == "kea-dhcp-ddns") &&
+    regex("^\\w+\\s+\\[[^\\]]+\\]\\s+\\S+", to_string($message.message)).matches == true
+then
+    let msg = to_string($message.message);
+    let h = regex(
+        pattern: "^(\\w+)\\s+\\[([^\\]]+)\\]\\s+(\\S+)\\s*(.*)$",
+        value: msg,
+        group_names: ["sev", "logger", "code", "rest"]
+    );
+    set_field("severity", h["sev"]);
+    set_field("kea_logger", regex_replace("\\.0x[0-9a-f]+$", to_string(h["logger"]), ""));
+    set_field("dhcp_message", h["code"]);
+
+    let rest = to_string(h["rest"]);
+    let id = regex("\\[hwtype=\\d+ ([0-9a-f:]+)\\], cid=\\[[^\\]]*\\], tid=(0x[0-9a-f]+)", rest);
+    set_field("src_mac", id["0"]);
+    set_field("tid", id["1"]);
+
+    let lease = regex("lease (\\S+) has been (?:allocated|reused) for (\\d+) seconds", rest);
+    let offer = regex("lease (\\S+) will be offered", rest);
+    let reboot = regex("client is in (\\S+) state and requests address (\\S+)", rest);
+    let rel = regex("address (\\S+) (?:expired on release|was released properly)", rest);
+
+    let send = regex(
+        pattern: "trying to send packet (\\S+) \\(([^)]+)\\) from (\\S+):(\\d+) to (\\S+):(\\d+) on interface (\\S+)",
+        value: rest,
+        group_names: ["ev", "type", "sip", "sport", "dip", "dport", "intf"]
+    );
+    let recv = regex(
+        pattern: "(\\S+) \\(([^)]+)\\) received from (\\S+) to (\\S+) on interface (\\S+)",
+        value: rest,
+        group_names: ["ev", "type", "sip", "dip", "intf"]
+    );
+
+    set_field("src_ip", first_non_null([lease["0"], offer["0"], reboot["1"], rel["0"], send["sip"], recv["sip"]]));
+    set_field("lease", to_long(value: lease["1"], defaultToNull: true));
+    set_field("event_type", first_non_null([reboot["0"], send["ev"], recv["ev"]]));
+    set_field("dhcp_type", first_non_null([send["type"], recv["type"]]));
+    set_field("src_port", to_long(value: send["sport"], defaultToNull: true));
+    set_field("dst_ip", first_non_null([send["dip"], recv["dip"]]));
+    set_field("dst_port", to_long(value: send["dport"], defaultToNull: true));
+    set_field("interface", first_non_null([send["intf"], recv["intf"]]));
+
+    set_field("ddns_request_id", regex("Request ID ([0-9A-F]+)", rest)["0"]);
+    set_field("dns_server_ip", regex("Server, (\\S+) port:\\d+", rest)["0"]);
+end

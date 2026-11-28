@@ -1,0 +1,9 @@
+rule "pr_sophos_drop"
+when
+    has_field("message") &&
+    (
+        contains(to_string($message.message), "log_component=\"ICMP ERROR MESSAGE\"")
+    )
+then
+    drop_message();
+end

@@ -1,0 +1,8 @@
+rule "pr_dns_source_cleanup"
+when
+  has_field("source") && !is_ip($message.source, true)
+then
+  let source_full = to_string($message.source);
+  let source_dns_clean = regex("^([^.]+)", source_full);
+  set_field("source", source_dns_clean["0"]);
+end

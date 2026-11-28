@@ -1,0 +1,16 @@
+rule "pr_unifi_netconsole"
+when
+    has_field("message") &&
+    to_long(value: $message.level, default: 0) == -1 &&
+    regex("^\\w{3}\\s+\\d+\\s+[\\d:]+\\s+\\S+\\s+CEF:\\d+\\|", to_string($message.message)).matches == false
+then
+    let n = regex(
+        pattern: "^(?:\\{([0-9a-f]{4} [0-9a-f]{4})\\}\\s*)?(.*)$",
+        value: to_string($message.message),
+        group_names: ["id", "text"]
+    );
+    set_field("source", "unifi-netconsole");
+    set_field("netconsole_id", n["id"]);
+    set_field("process", "kernel");
+    set_field("message", n["text"]);
+end

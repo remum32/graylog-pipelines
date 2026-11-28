@@ -1,0 +1,26 @@
+rule "pr_sidecar_dns_clean"
+when
+  has_field("dns_query_name_raw") && $message.filebeat_log_source == "dns"
+then
+  let raw = to_string($message.dns_query_name_raw);
+
+  let clean = regex_replace(
+    pattern: "\\([0-9]+\\)",
+    value: raw,
+    replacement: "."
+  );
+
+  let clean2 = regex_replace(
+    pattern: "^\\.",
+    value: clean,
+    replacement: ""
+  );
+
+  let clean3 = regex_replace(
+    pattern: "\\.$",
+    value: clean2,
+    replacement: ""
+  );
+
+  set_field("dns_query_name", clean3);
+end

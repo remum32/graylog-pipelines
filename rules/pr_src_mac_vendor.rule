@@ -1,0 +1,9 @@
+rule "pr_src_mac_vendor"
+when
+  has_field("src_mac")
+then
+  let src_mac_clean = regex("^([0-9A-Fa-f]{2}[:-]?[0-9A-Fa-f]{2}[:-]?[0-9A-Fa-f]{2})", to_string($message.src_mac));
+  let src_mac_oui = lookup("mac-vendor-lookup", src_mac_clean["0"]);
+
+  set_field("src_mac_vendor", src_mac_oui["value"]);
+end

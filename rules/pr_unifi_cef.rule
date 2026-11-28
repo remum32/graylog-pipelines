@@ -1,0 +1,36 @@
+rule "pr_unifi_cef"
+when
+    has_field("message") &&
+    regex("^\\w{3}\\s+\\d+\\s+[\\d:]+\\s+\\S+\\s+CEF:\\d+\\|", to_string($message.message)).matches == true
+then
+    let l = regex(
+        pattern: "^\\w{3}\\s+\\d+\\s+[\\d:]+\\s+(\\S+)\\s+(CEF:.*)$",
+        value: to_string($message.message),
+        group_names: ["host", "cef"]
+    );
+    let c = parse_cef(to_string(l["cef"]), true);
+
+    let text = regex_replace("^\"(.*)\"$", to_string(c["message"]), "$1");
+    let sev = to_string(c["severity"]);
+    let product = c["device_product"];
+    let product_version = c["device_version"];
+    let event_class = c["device_event_class_id"];
+    let event_name = c["name"];
+
+    set_fields(
+        map_remove(map_remove(map_remove(map_remove(map_remove(map_remove(map_remove(map_remove(map_remove(
+            c, "message"), "timestamp"), "severity"), "device_product"), "device_version"),
+            "device_event_class_id"), "name"), "device_vendor"), "cef_version")
+    );
+
+    set_field("source", l["host"]);
+    set_field("unifi_product", product);
+    set_field("unifi_product_version", product_version);
+    set_field("cef_event_class_id", event_class);
+    set_field("event_name", event_name);
+    set_field("cef_severity", to_long(value: sev, defaultToNull: true));
+    set_field("message", text);
+
+    let levels = {p0: 6, p1: 6, p2: 6, p3: 6, p4: 5, p5: 5, p6: 5, p7: 4, p8: 4, p9: 2, p10: 2};
+    set_field("level", levels[concat("p", sev)]);
+end

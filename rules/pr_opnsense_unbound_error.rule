@@ -1,0 +1,21 @@
+rule "pr_opnsense_unbound_error"
+when
+    has_field("application_name") && to_string($message.application_name) == "unbound" &&
+    regex("^\\[\\d+:\\d+\\] error: ", to_string($message.message)).matches == true
+then
+    let msg = to_string($message.message);
+    let p = regex(
+        pattern: "^\\[(\\d+):\\d+\\] error: (\\S+) <(\\S+) (\\S+) (\\S+)>: (.*?)(?: from (\\S+) got (\\S+))?$",
+        value: msg,
+        group_names: ["id", "rcode", "name", "qtype", "qclass", "reason", "server", "upstream"]
+    );
+    set_field("dns_type", "error");
+    set_field("dns_id", first_non_null([p["id"], regex("^\\[(\\d+):", msg)["0"]]));
+    set_field("dns_response_code", p["rcode"]);
+    set_field("dns_question_name", p["name"]);
+    set_field("dns_question_type", p["qtype"]);
+    set_field("dns_question_class", p["qclass"]);
+    set_field("dns_error_reason", p["reason"]);
+    set_field("dns_server_ip", p["server"]);
+    set_field("dns_upstream_rcode", p["upstream"]);
+end

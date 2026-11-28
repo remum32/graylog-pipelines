@@ -1,0 +1,7 @@
+pipeline "sidecar_dhcp"
+stage 0 match either
+rule "pr_sidecar_dhcp"
+rule "pr_sidecar_dns"
+stage 1 match either
+rule "pr_sidecar_dns_clean"
+end
