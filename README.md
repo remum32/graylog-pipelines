@@ -69,7 +69,7 @@ Stream: `opnsense` (OPNsense-Firewall: filterlog, unbound, Kea DHCP)
 | Stage | Match  | Rules |
 |-------|--------|-------|
 | 0     | either | `pr_opnsense_fwlog_{tcp,udp,icmp,other}v{4,6}`, `pr_opnsense_unbound_{query,reply,error,info}`, `pr_opnsense_kea` |
-| 1     | either | GeoIP, DNS, Spamhaus (src/dst) |
+| 1     | either | GeoIP, DNS, Spamhaus, OTX (src/dst) |
 
 **filterlog:** Je IP-Version und Protokoll eine Rule, die die CSV-Zeile mit dem passenden Header
 parst. Jede Zeile trifft genau eine Rule.
@@ -104,7 +104,7 @@ Stream: `sophos` (Sophos Firewall)
 | -1    | pass   | `pr_sophos_drop` |
 | 0     | either | `pr_sophos_kv` |
 | 1     | either | GeoIP, DNS (src/dst) |
-| 2     | either | Spamhaus (src/dst) |
+| 2     | either | Spamhaus, OTX (src/dst) |
 
 - `pr_sophos_drop`: verwirft `ICMP ERROR MESSAGE`-Logs (Rauschen).
 - `pr_sophos_kv`: parst das Key-Value-Format (`device_name=… log_type=…`). Sophos-eigene Felder
@@ -248,18 +248,20 @@ Stream: `sidecar` (Windows DHCP- und DNS-Server-Logs via Sidecar / Filebeat)
 | `pr_dns_dst_name`        | `dst_ip`    | `dst_name` (PTR, ohne Punkt am Ende) |
 | `pr_spamhaus_src_ip`     | öffentliche `src_ip` | `src_ip_spamhaus` |
 | `pr_spamhaus_dst_ip`     | öffentliche `dst_ip` | `dst_ip_spamhaus` |
+| `pr_otx_src_ip`          | öffentliche `src_ip` | `src_ip_threat` (AlienVault OTX) |
+| `pr_otx_dst_ip`          | öffentliche `dst_ip` | `dst_ip_threat` (AlienVault OTX) |
 | `pr_src_mac_vendor`      | `src_mac`   | `src_mac_vendor` (OUI-Lookup) |
 | `pr_dns_source_lookup`   | `source` ist IP | `source` = Kurzname aus DNS |
 | `pr_dns_source_cleanup`  | `source` ist kein IP | `source` = Teil vor dem ersten Punkt |
 
-Die Spamhaus-Rules überspringen private Adressen (`10.0.0.0/8`, `172.16.0.0/12`, `192.168.1.0/24`).
+Die Spamhaus- und OTX-Rules überspringen private Adressen (`10.0.0.0/8`, `172.16.0.0/12`,
+`192.168.1.0/24`).
 
-## Nicht zugeordnete Rules
-
-`pr_otx_src_ip` und `pr_otx_dst_ip` (AlienVault-OTX-Lookup, Felder `src_ip_threat`/`dst_ip_threat`)
-sind derzeit an keiner Pipeline. Sie setzen voraus, dass OTX im Threat-Intel-Plugin aktiviert und
-ein OTX-API-Key hinterlegt ist (*System → Configurations → Threat Intelligence*). Geplant ist,
-sie danach in `opnsense` (Stage 1) und `sophos` (Stage 2) neben den Spamhaus-Rules einzuhängen.
+**OTX:** `otx_lookup_ip()` nutzt die Lookup-Table `otx-api-ip`. Der API-Key gehört in deren
+Data-Adapter, nicht in die Threat-Intel-Plugin-Konfiguration. `*_ip_threat` ist `true`, sobald
+irgendein OTX-Pulse die IP erwähnt. Das trifft auch auf bekannte Dienste zu (öffentliche
+DNS-Resolver, CDNs, NTP-Server). Das Feld eignet sich deshalb als Hinweis, aber nicht direkt
+für Alarme.
 
 ## Import
 

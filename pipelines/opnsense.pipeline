@@ -22,4 +22,6 @@ stage 1 match either
   rule "pr_geoip_src_country"
   rule "pr_spamhaus_dst_ip"
   rule "pr_spamhaus_src_ip"
+  rule "pr_otx_src_ip"
+  rule "pr_otx_dst_ip"
 end
