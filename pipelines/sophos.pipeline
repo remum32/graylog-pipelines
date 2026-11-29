@@ -3,7 +3,4 @@ stage -1 match pass
   rule "pr_sophos_drop"
 stage 0 match either
   rule "pr_sophos_kv"
-stage 1 match either
-  rule "pr_otx_src_ip"
-  rule "pr_otx_dst_ip"
 end

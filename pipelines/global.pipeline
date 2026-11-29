@@ -13,4 +13,6 @@ stage 10 match pass
   rule "pr_dns_dst_name"
   rule "pr_spamhaus_src_ip"
   rule "pr_spamhaus_dst_ip"
+  rule "pr_otx_src_ip"
+  rule "pr_otx_dst_ip"
 end

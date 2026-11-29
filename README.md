@@ -17,9 +17,9 @@ nach Stage-Nummer aus. Daraus ergibt sich folgende Reihenfolge:
 
 1. **Stage 0–1, `global`:** `source` vereinheitlichen (DNS-Lookup, Kurzname), MAC-Hersteller.
 2. **Stage 0–9, quellspezifische Pipeline:** Die Rohzeile wird in Felder zerlegt (CSV, Key-Value,
-   Regex, Grok, JSON, CEF). Quellspezifische Extras wie OTX bei den Firewalls.
+   Regex, Grok, JSON, CEF).
 3. **Stage 10, `global`:** gemeinsame Anreicherung für `src_ip`/`dst_ip` (GeoIP, DNS-Namen,
-   Spamhaus), nachdem alle Parser gelaufen sind.
+   Spamhaus, OTX), nachdem alle Parser gelaufen sind.
 
 Die quellspezifischen Pipelines parsen damit nur noch. Die Anreicherung steht einmal zentral in
 `global` statt in jeder Pipeline. Alle Stages von `global` stehen auf `match pass`, damit Stage 10
@@ -62,7 +62,7 @@ Streams: ios, netflow, opnsense, paloalto, sophos, synology, unifi, vyos, wlc, t
 |-------|-------|-------|
 | 0     | pass  | `pr_dns_source_lookup`, `pr_src_mac_vendor` |
 | 1     | pass  | `pr_dns_source_cleanup` |
-| 10    | pass  | `pr_geoip_{src,dst}_country`, `pr_geoip_{src,dst}_org`, `pr_dns_{src,dst}_name`, `pr_spamhaus_{src,dst}_ip` |
+| 10    | pass  | `pr_geoip_{src,dst}_country`, `pr_geoip_{src,dst}_org`, `pr_dns_{src,dst}_name`, `pr_spamhaus_{src,dst}_ip`, `pr_otx_{src,dst}_ip` |
 
 - Stage 0–1: Sorgt für ein einheitliches `source`-Feld. Ist `source` eine IP, wird sie per DNS
   aufgelöst. Anschliessend wird jeder FQDN auf den Kurznamen gekürzt (`fw-01.example.com` → `fw-01`).
@@ -79,9 +79,6 @@ Stream: `opnsense` (OPNsense-Firewall: filterlog, unbound, Kea DHCP)
 | Stage | Match  | Rules |
 |-------|--------|-------|
 | 0     | either | `pr_opnsense_fwlog_{tcp,udp,icmp,other}v{4,6}`, `pr_opnsense_unbound_{query,reply,error,info}`, `pr_opnsense_kea` |
-| 1     | either | `pr_otx_src_ip`, `pr_otx_dst_ip` |
-
-GeoIP, DNS und Spamhaus kommen aus `global` (Stage 10).
 
 **filterlog:** Je IP-Version und Protokoll eine Rule, die die CSV-Zeile mit dem passenden Header
 parst. Jede Zeile trifft genau eine Rule.
@@ -115,9 +112,6 @@ Stream: `sophos` (Sophos Firewall)
 |-------|--------|-------|
 | -1    | pass   | `pr_sophos_drop` |
 | 0     | either | `pr_sophos_kv` |
-| 1     | either | `pr_otx_src_ip`, `pr_otx_dst_ip` |
-
-GeoIP, DNS und Spamhaus kommen aus `global` (Stage 10).
 
 - `pr_sophos_drop`: verwirft `ICMP ERROR MESSAGE`-Logs (Rauschen).
 - `pr_sophos_kv`: parst das Key-Value-Format (`device_name=… log_type=…`). Sophos-eigene Felder
@@ -248,8 +242,8 @@ Stream: `sidecar` (Windows DHCP- und DNS-Server-Logs via Sidecar / Filebeat)
 
 ## Gemeinsame Anreicherungs-Rules
 
-GeoIP, DNS und Spamhaus laufen zentral in `global` Stage 10, OTX nur in `opnsense` und `sophos`.
-Ein Lookup gegen einen externen Dienst pro neuer öffentlicher IP wäre für netflow zu teuer.
+Alle laufen zentral in `global` Stage 10, nur `pr_src_mac_vendor` und die `source`-Rules früher
+(Stage 0–1).
 
 | Rule                     | Bedingung   | Setzt |
 |--------------------------|-------------|-------|
@@ -271,7 +265,10 @@ Die Spamhaus- und OTX-Rules überspringen private Adressen (`10.0.0.0/8`, `172.1
 `192.168.1.0/24`).
 
 **OTX:** `otx_lookup_ip()` nutzt die Lookup-Table `otx-api-ip`. Der API-Key gehört in deren
-Data-Adapter, nicht in die Threat-Intel-Plugin-Konfiguration. `*_ip_threat` ist `true`, sobald
+Data-Adapter, nicht in die Threat-Intel-Plugin-Konfiguration. Jede neue öffentliche IP löst
+einen HTTP-Call an OTX aus. Den Cache der Lookup-Table deshalb grosszügig einstellen (hier 24 h,
+50 000 Einträge). Mit dem Default von 60 s würde jede aktive IP etwa einmal pro Minute neu
+abgefragt. `*_ip_threat` ist `true`, sobald
 irgendein OTX-Pulse die IP erwähnt. Das trifft auch auf bekannte Dienste zu (öffentliche
 DNS-Resolver, CDNs, NTP-Server). Das Feld eignet sich deshalb als Hinweis, aber nicht direkt
 für Alarme.
