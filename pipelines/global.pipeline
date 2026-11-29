@@ -2,6 +2,15 @@ pipeline "global"
 stage 0 match pass
   rule "pr_dns_source_lookup"
   rule "pr_src_mac_vendor"
-stage 1 match either
+stage 1 match pass
   rule "pr_dns_source_cleanup"
+stage 10 match pass
+  rule "pr_geoip_src_country"
+  rule "pr_geoip_dst_country"
+  rule "pr_geoip_src_org"
+  rule "pr_geoip_dst_org"
+  rule "pr_dns_src_name"
+  rule "pr_dns_dst_name"
+  rule "pr_spamhaus_src_ip"
+  rule "pr_spamhaus_dst_ip"
 end

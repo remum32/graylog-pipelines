@@ -4,15 +4,6 @@ stage -1 match pass
 stage 0 match either
   rule "pr_sophos_kv"
 stage 1 match either
-  rule "pr_geoip_dst_org"
-  rule "pr_geoip_src_org"
-  rule "pr_dns_dst_name"
-  rule "pr_dns_src_name"
-  rule "pr_geoip_dst_country"
-  rule "pr_geoip_src_country"
-stage 2 match either
-  rule "pr_spamhaus_dst_ip"
-  rule "pr_spamhaus_src_ip"
   rule "pr_otx_src_ip"
   rule "pr_otx_dst_ip"
 end

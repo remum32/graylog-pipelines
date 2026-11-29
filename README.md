@@ -11,13 +11,19 @@ rules/       eine Datei pro Pipeline-Rule
 
 ## Aufbau
 
-Jeder Log-Typ hat einen eigenen Stream und eine eigene Pipeline. Das Muster ist überall gleich:
+Jeder Log-Typ hat einen eigenen Stream und eine eigene Pipeline. Zusätzlich hängt die Pipeline
+`global` an allen Log-Streams. Graylog führt die Stages aller Pipelines eines Streams gemeinsam
+nach Stage-Nummer aus. Daraus ergibt sich folgende Reihenfolge:
 
-1. **Stage 0 – Parsing:** Die Rohzeile wird in Felder zerlegt (CSV, Key-Value, Regex, Grok, JSON, CEF).
-2. **Stage 1+ – Anreicherung:** Gemeinsame Rules ergänzen GeoIP, DNS-Namen und Threat-Intel für
-   `src_ip`/`dst_ip`.
+1. **Stage 0–1, `global`:** `source` vereinheitlichen (DNS-Lookup, Kurzname), MAC-Hersteller.
+2. **Stage 0–9, quellspezifische Pipeline:** Die Rohzeile wird in Felder zerlegt (CSV, Key-Value,
+   Regex, Grok, JSON, CEF). Quellspezifische Extras wie OTX bei den Firewalls.
+3. **Stage 10, `global`:** gemeinsame Anreicherung für `src_ip`/`dst_ip` (GeoIP, DNS-Namen,
+   Spamhaus), nachdem alle Parser gelaufen sind.
 
-Zusätzlich hängt die Pipeline `global` an allen Log-Streams und vereinheitlicht das Feld `source`.
+Die quellspezifischen Pipelines parsen damit nur noch. Die Anreicherung steht einmal zentral in
+`global` statt in jeder Pipeline. Alle Stages von `global` stehen auf `match pass`, damit Stage 10
+auch dann läuft, wenn in einer früheren Stage keine Rule greift.
 
 Felder werden möglichst einheitlich benannt (`src_ip`, `dst_ip`, `src_port`, `dst_port`, `protocol`,
 `action`, `src_intf`, `dst_intf` …), damit Suchen und Dashboards über alle Quellen funktionieren.
@@ -50,17 +56,21 @@ Die Rules nutzen folgende Lookup-Tables bzw. Funktionen. Sie müssen in Graylog 
 
 ### `global`
 
-Streams: alle Log-Streams (sophos, opnsense, ios, paloalto, vyos, unifi, netflow, wlc, synology …)
+Streams: ios, netflow, opnsense, paloalto, sophos, synology, unifi, vyos, wlc, test
 
-| Stage | Match  | Rules                                         |
-|-------|--------|-----------------------------------------------|
-| 0     | pass   | `pr_dns_source_lookup`, `pr_src_mac_vendor`   |
-| 1     | either | `pr_dns_source_cleanup`                       |
+| Stage | Match | Rules |
+|-------|-------|-------|
+| 0     | pass  | `pr_dns_source_lookup`, `pr_src_mac_vendor` |
+| 1     | pass  | `pr_dns_source_cleanup` |
+| 10    | pass  | `pr_geoip_{src,dst}_country`, `pr_geoip_{src,dst}_org`, `pr_dns_{src,dst}_name`, `pr_spamhaus_{src,dst}_ip` |
 
-Sorgt für ein einheitliches `source`-Feld: Ist `source` eine IP, wird sie per DNS aufgelöst.
-Anschliessend wird jeder FQDN auf den Kurznamen gekürzt (`fw-01.example.com` → `fw-01`).
-Stage 0 steht auf `pass`, weil bei Quellen mit Hostnamen und ohne MAC keine Rule greift und
-die Kürzung in Stage 1 sonst nie liefe.
+- Stage 0–1: Sorgt für ein einheitliches `source`-Feld. Ist `source` eine IP, wird sie per DNS
+  aufgelöst. Anschliessend wird jeder FQDN auf den Kurznamen gekürzt (`fw-01.example.com` → `fw-01`).
+- Stage 10: Anreicherung aller Messages, die nach dem Parsen `src_ip`/`dst_ip` haben. Die Rules
+  prüfen selbst mit `has_field`, ob das Feld vorhanden ist. Streams ohne IP-Felder sind also nicht
+  betroffen.
+
+Der Stream `sidecar` hängt nicht an `global`, `sidecar_traefik` reichert deshalb selbst an.
 
 ### `opnsense`
 
@@ -69,7 +79,9 @@ Stream: `opnsense` (OPNsense-Firewall: filterlog, unbound, Kea DHCP)
 | Stage | Match  | Rules |
 |-------|--------|-------|
 | 0     | either | `pr_opnsense_fwlog_{tcp,udp,icmp,other}v{4,6}`, `pr_opnsense_unbound_{query,reply,error,info}`, `pr_opnsense_kea` |
-| 1     | either | GeoIP, DNS, Spamhaus, OTX (src/dst) |
+| 1     | either | `pr_otx_src_ip`, `pr_otx_dst_ip` |
+
+GeoIP, DNS und Spamhaus kommen aus `global` (Stage 10).
 
 **filterlog:** Je IP-Version und Protokoll eine Rule, die die CSV-Zeile mit dem passenden Header
 parst. Jede Zeile trifft genau eine Rule.
@@ -103,8 +115,9 @@ Stream: `sophos` (Sophos Firewall)
 |-------|--------|-------|
 | -1    | pass   | `pr_sophos_drop` |
 | 0     | either | `pr_sophos_kv` |
-| 1     | either | GeoIP, DNS (src/dst) |
-| 2     | either | Spamhaus, OTX (src/dst) |
+| 1     | either | `pr_otx_src_ip`, `pr_otx_dst_ip` |
+
+GeoIP, DNS und Spamhaus kommen aus `global` (Stage 10).
 
 - `pr_sophos_drop`: verwirft `ICMP ERROR MESSAGE`-Logs (Rauschen).
 - `pr_sophos_kv`: parst das Key-Value-Format (`device_name=… log_type=…`). Sophos-eigene Felder
@@ -119,7 +132,6 @@ Stream: `paloalto` (Palo Alto PAN-OS, CSV-Syslog)
 | Stage | Match  | Rules |
 |-------|--------|-------|
 | 0     | either | `pr_panos_traffic`, `pr_panos_threat`, `pr_panos_url`, `pr_panos_wildfire`, `pr_panos_config`, `pr_panos_system` |
-| 1     | either | GeoIP, DNS (src/dst) |
 
 Je Log-Typ eine Rule mit dem vollständigen PAN-OS-Feldheader. Feldnamen orientieren sich am
 Graylog Information Model. Nicht benötigte Spalten heissen `pan_fu` und werden entfernt. Die
@@ -141,7 +153,6 @@ Stream: `vyos` (VyOS-Router)
 |-------|--------|-------|
 | 0     | either | `pr_vyos_syslog` |
 | 1     | either | `pr_vyos_fwlog` |
-| 2     | either | GeoIP, DNS (src/dst) |
 
 - `pr_vyos_syslog`: zerlegt die Zeile in `source`, `process`, `process_id`, `message`.
 - `pr_vyos_fwlog`: Kernel-Firewall-Logs (`[ipv4-FWD-filter-10-A] IN=… SRC=…`). Präfix →
@@ -202,10 +213,9 @@ Stream: `netflow`
 | Stage | Match  | Rules |
 |-------|--------|-------|
 | 0     | either | `pr_netflow_normalize` |
-| 1     | either | GeoIP, DNS (src/dst) |
 
 `pr_netflow_normalize`: benennt die NetFlow-Felder (`nf_src_address`, `nf_dst_port` …) auf die
-einheitlichen Namen um, damit die Anreicherungs-Rules greifen.
+einheitlichen Namen um, damit die Anreicherung in `global` greift.
 
 ### `sidecar_traefik`
 
@@ -237,6 +247,9 @@ Stream: `sidecar` (Windows DHCP- und DNS-Server-Logs via Sidecar / Filebeat)
   in einen normalen FQDN um (`dns_query_name`).
 
 ## Gemeinsame Anreicherungs-Rules
+
+GeoIP, DNS und Spamhaus laufen zentral in `global` Stage 10, OTX nur in `opnsense` und `sophos`.
+Ein Lookup gegen einen externen Dienst pro neuer öffentlicher IP wäre für netflow zu teuer.
 
 | Rule                     | Bedingung   | Setzt |
 |--------------------------|-------------|-------|
