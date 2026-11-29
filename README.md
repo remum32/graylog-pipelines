@@ -257,8 +257,9 @@ Die Spamhaus-Rules überspringen private Adressen (`10.0.0.0/8`, `172.16.0.0/12`
 ## Nicht zugeordnete Rules
 
 `pr_otx_src_ip` und `pr_otx_dst_ip` (AlienVault-OTX-Lookup, Felder `src_ip_threat`/`dst_ip_threat`)
-sind derzeit an keiner Pipeline. Hinweis: `pr_otx_src_ip` prüft die privaten Netze aktuell gegen
-`dst_ip` statt `src_ip`.
+sind derzeit an keiner Pipeline. Sie setzen voraus, dass OTX im Threat-Intel-Plugin aktiviert und
+ein OTX-API-Key hinterlegt ist (*System → Configurations → Threat Intelligence*). Geplant ist,
+sie danach in `opnsense` (Stage 1) und `sophos` (Stage 2) neben den Spamhaus-Rules einzuhängen.
 
 ## Import
 
