@@ -19,7 +19,7 @@ nach Stage-Nummer aus. Daraus ergibt sich folgende Reihenfolge:
 2. **Stage 0–9, quellspezifische Pipeline:** Die Rohzeile wird in Felder zerlegt (CSV, Key-Value,
    Regex, Grok, JSON, CEF).
 3. **Stage 10, `global`:** gemeinsame Anreicherung für `src_ip`/`dst_ip` (GeoIP, DNS-Namen,
-   Spamhaus, OTX), nachdem alle Parser gelaufen sind.
+   Spamhaus), nachdem alle Parser gelaufen sind.
 
 Die quellspezifischen Pipelines parsen damit nur noch. Die Anreicherung steht einmal zentral in
 `global` statt in jeder Pipeline. Alle Stages von `global` stehen auf `match pass`, damit Stage 10
@@ -62,7 +62,7 @@ Streams: ios, netflow, opnsense, paloalto, sophos, synology, unifi, vyos, wlc, t
 |-------|-------|-------|
 | 0     | pass  | `pr_dns_source_lookup`, `pr_src_mac_vendor` |
 | 1     | pass  | `pr_dns_source_cleanup` |
-| 10    | pass  | `pr_geoip_{src,dst}_country`, `pr_geoip_{src,dst}_org`, `pr_dns_{src,dst}_name`, `pr_spamhaus_{src,dst}_ip`, `pr_otx_{src,dst}_ip` |
+| 10    | pass  | `pr_geoip_{src,dst}_country`, `pr_geoip_{src,dst}_org`, `pr_dns_{src,dst}_name`, `pr_spamhaus_{src,dst}_ip` |
 
 - Stage 0–1: Sorgt für ein einheitliches `source`-Feld. Ist `source` eine IP, wird sie per DNS
   aufgelöst. Anschliessend wird jeder FQDN auf den Kurznamen gekürzt (`fw-01.example.com` → `fw-01`).
@@ -255,14 +255,18 @@ Alle laufen zentral in `global` Stage 10, nur `pr_src_mac_vendor` und die `sourc
 | `pr_dns_dst_name`        | `dst_ip`    | `dst_name` (PTR, ohne Punkt am Ende) |
 | `pr_spamhaus_src_ip`     | öffentliche `src_ip` | `src_ip_spamhaus` |
 | `pr_spamhaus_dst_ip`     | öffentliche `dst_ip` | `dst_ip_spamhaus` |
-| `pr_otx_src_ip`          | öffentliche `src_ip` | `src_ip_threat` (AlienVault OTX) |
-| `pr_otx_dst_ip`          | öffentliche `dst_ip` | `dst_ip_threat` (AlienVault OTX) |
 | `pr_src_mac_vendor`      | `src_mac`   | `src_mac_vendor` (OUI-Lookup) |
 | `pr_dns_source_lookup`   | `source` ist IP | `source` = Kurzname aus DNS |
 | `pr_dns_source_cleanup`  | `source` ist kein IP | `source` = Teil vor dem ersten Punkt |
 
-Die Spamhaus- und OTX-Rules überspringen private Adressen (`10.0.0.0/8`, `172.16.0.0/12`,
-`192.168.1.0/24`).
+Die Spamhaus-Rules überspringen private Adressen (`10.0.0.0/8`, `172.16.0.0/12`, `192.168.1.0/24`).
+
+## Nicht zugeordnete Rules
+
+`pr_otx_src_ip` und `pr_otx_dst_ip` (AlienVault OTX, Felder `src_ip_threat`/`dst_ip_threat`) hängen
+derzeit an keiner Pipeline. Getestet waren sie in `global` Stage 10, sie wurden aber wegen zu
+vieler False Positives wieder entfernt (siehe unten). Wiedereinhängen bei Bedarf in `global`
+Stage 10, gleiche Bedingung wie Spamhaus (nur öffentliche IPs).
 
 **OTX:** `otx_lookup_ip()` nutzt die Lookup-Table `otx-api-ip`. Der API-Key gehört in deren
 Data-Adapter, nicht in die Threat-Intel-Plugin-Konfiguration. Jede neue öffentliche IP löst
